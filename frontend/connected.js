@@ -98,7 +98,7 @@ async function updateIdentity() {
     if (approved) {
       disposeSession = mountSessionUI(client, main);
     } else {
-      main.innerHTML = `<section class="auth-panel"><h1>Access pending</h1><p>${escape(user.email || '')}</p><p>An administrator must approve your membership.</p><p id="auth-error" role="alert"></p></section>`;
+      main.innerHTML = `<section class="auth-panel"><h1>Access pending</h1><p>${escape(user.email || '')}</p><p>Your email isn’t on the approved UHR roster. Contact UHR leadership to request access.</p><p class="muted">Make sure you signed in with the email listed on the roster. After leadership adds your email, sign out and sign in again.</p><p id="auth-error" role="alert"></p></section>`;
     }
   } catch (error) {
     if (currentGeneration !== generation) return;
