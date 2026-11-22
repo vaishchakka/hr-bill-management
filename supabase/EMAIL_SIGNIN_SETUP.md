@@ -19,3 +19,9 @@ Replace the example before running it. The roster accepts exact lowercase @gatec
 The claim RPC reads auth.users.email and email_confirmed_at using auth.uid(), never a supplied email or editable metadata. Roster matches create member roles only. Existing manually assigned memberships/admin roles remain intact. An email can be claimed by one user ID. Clients cannot list or modify the roster.
 
 Removing a roster email alone does not revoke an already-linked house_members row: revoke access explicitly by deleting that membership row too. Email changes do not automatically transfer membership; revoke/reapprove the account as needed. Full roster import/revocation administration is a later feature.
+
+## Temporary member test account
+
+Migration `202611220010_test_member_email.sql` allows and approves exactly `vaishnacidc8@gmail.com`; the frontend validator has the same exact-address exception. Apply 009 first. Run `supabase/tests/test_member_email.sql` separately to verify other Gmail/lookalike addresses are blocked by the roster constraint. The normal email-code verification and member-only claim process are unchanged. SMTP delivery configuration still applies. This exception does not grant admin permissions and does not broaden access to all Gmail accounts.
+
+Before launch, remove the frontend exception and remove this test account's roster entry AND its linked house_members entry via a reviewed cleanup migration, then restore the GT-only constraint. Removing just the roster entry does not revoke an already-linked member.
