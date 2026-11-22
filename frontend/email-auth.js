@@ -4,15 +4,14 @@ export function normalizeGtEmail(value) {
   if (email !== 'vaishnavidc8@gmail.com' && !/^[^\s@]+@gatech\.edu$/.test(email)) throw new Error('Enter your @gatech.edu email address.');
   return email;
 }
-export async function sendEmailCode(client, value) {
+export async function sendEmailLink(client, value, redirectTo) {
   const email = normalizeGtEmail(value);
-  const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const target = new URL(redirectTo);
+  if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Invalid sign-in return URL.');
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: true, emailRedirectTo: target.origin + '/' },
+  });
   if (error) throw new Error(error.message);
   return email;
-}
-export async function verifyEmailCode(client, email, value) {
-  const token = String(value).trim();
-  if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the numeric code from your email.');
-  const { error } = await client.auth.verifyOtp({ email: normalizeGtEmail(email), token, type: 'email' });
-  if (error) throw new Error(error.message);
 }

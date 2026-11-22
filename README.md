@@ -108,3 +108,7 @@ The browser authenticates its Realtime connection, subscribes, and refetches the
 ### Member email-code sign-in
 
 The default sign-in page now supports creating/signing into an Auth account with a GT email code. Approved roster matches are linked to a member role only after verified email ownership; unapproved users see Access pending. Existing passwords remain available for established admin accounts. Apply migration 009 and follow `supabase/EMAIL_SIGNIN_SETUP.md` for email templates, SMTP delivery, roster entries, and manual tests. No real membership roster is included in source. This feature does not configure SMTP or change the Supabase dashboard automatically.
+
+### Email-link flow supersedes code entry
+
+The current sign-in screen sends confirmation/sign-in links and has no numeric-code field. Default Supabase email templates are used. Site URL and allowed redirect were configured as http://localhost:4317/ in the project dashboard. Keep migrations 009–011 for roster membership; no database migration is needed for switching email presentation. See supabase/EMAIL_SIGNIN_SETUP.md for current setup; earlier code-entry notes are historical.

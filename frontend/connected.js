@@ -1,4 +1,4 @@
-import { sendEmailCode, verifyEmailCode } from './email-auth.js';
+import { sendEmailLink } from './email-auth.js';
 import { mountSessionUI } from './session-ui.js';
 import { createClient } from '@supabase/supabase-js';
 
@@ -17,12 +17,12 @@ function login(message = '') {
   disposeSession = () => {};
   crumb.textContent = 'Sign in / Join';
   mode.innerHTML = '';
-  main.innerHTML = `<section class="auth-panel"><h1>Welcome</h1><p>Use your GT email to sign in or create an account. HR membership is required for access.</p><form id="email-form"><label>GT email<input type="email" name="email" autocomplete="email" placeholder="you@gatech.edu" required></label><p id="auth-error" role="alert">${escape(message)}</p><button class="primary">Email me a code</button></form><details class="password-option"><summary>Use an existing password instead</summary><form id="password-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="secondary">Sign in</button></form></details></section>`;
+  main.innerHTML = `<section class="auth-panel"><h1>Welcome</h1><p>Use your GT email to sign in or create an account. HR membership is required for access.</p><form id="email-form"><label>GT email<input type="email" name="email" autocomplete="email" placeholder="you@gatech.edu" required></label><p id="auth-error" role="alert">${escape(message)}</p><button class="primary">Email me a sign-in link</button></form><details class="password-option"><summary>Use an existing password instead</summary><form id="password-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="secondary">Sign in</button></form></details></section>`;
   document.querySelector('#email-form').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget, button = form.querySelector('button');
     button.disabled = true; showError('');
-    try { const email = await sendEmailCode(client, new FormData(form).get('email')); codeForm(email); }
+    try { const email = await sendEmailLink(client, new FormData(form).get('email'), location.origin); linkSent(email); }
     catch (error) { showError(error.message); }
     finally { button.disabled = false; }
   };
@@ -38,25 +38,21 @@ function login(message = '') {
     finally { button.disabled = false; }
   };
 }
-function codeForm(email) {
-  main.innerHTML = `<section class="auth-panel"><h1>Check your email</h1><p>Enter the code sent to ${escape(email)}.</p><form id="code-form"><label>Sign-in code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><p id="auth-error" role="alert"></p><button class="primary">Verify and continue</button></form><p id="resend-status" role="status"></p><button id="resend-code" class="secondary" disabled>Resend code</button> <button id="change-email" class="secondary">Change email</button></section>`;
-  const resend = document.querySelector('#resend-code');
+function linkSent(email) {
+  main.innerHTML = `<section class="auth-panel"><h1>Check your email</h1><p>Click the confirmation or sign-in link sent to ${escape(email)}. No code or password is needed.</p><p>Open the link in the browser profile where you want to use your member account.</p><p id="auth-error" role="alert"></p><p id="resend-status" role="status"></p><button id="resend-link" class="secondary" disabled>Resend link</button> <button id="change-email" class="secondary">Change email</button></section>`;
+  const resend = document.querySelector('#resend-link');
   const cooldown = () => { resend.disabled = true; setTimeout(() => { if (resend.isConnected) resend.disabled = false; }, 60000); };
   cooldown();
   resend.onclick = async () => {
     resend.disabled = true; showError('');
-    try { await sendEmailCode(client, email); document.querySelector('#resend-status').textContent = 'New code requested. Check your inbox.'; cooldown(); }
-    catch (error) { showError(error.message); resend.disabled = false; }
+    try {
+      await sendEmailLink(client, email, location.origin);
+      const status = document.querySelector('#resend-status');
+      if (status) status.textContent = 'New link requested. Use the newest email.';
+      cooldown();
+    } catch (error) { showError(error.message); if (resend.isConnected) resend.disabled = false; }
   };
   document.querySelector('#change-email').onclick = () => login();
-  document.querySelector('#code-form').onsubmit = async event => {
-    event.preventDefault();
-    const form = event.currentTarget, button = form.querySelector('button');
-    button.disabled = true; showError('');
-    try { await verifyEmailCode(client, email, new FormData(form).get('code')); form.reset(); await updateIdentity(); }
-    catch (error) { showError(error.message); }
-    finally { button.disabled = false; }
-  };
 }
 
 async function updateIdentity() {
@@ -70,7 +66,13 @@ async function updateIdentity() {
     // Verify identity with Auth; never authorize from local session data alone.
     const { data: { user }, error } = await client.auth.getUser();
     if (currentGeneration !== generation) return;
-    if (error || !user) { login(); return; }
+    if (error || !user) {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const authError = params.get('error_description') || new URLSearchParams(location.search).get('error_description');
+      if (authError) history.replaceState(null, '', location.pathname);
+      login(authError ? 'That sign-in link could not be used. Request a new link and try again.' : '');
+      return;
+    }
     const { error: claimError } = await client.rpc('claim_house_membership');
     if (currentGeneration !== generation) return;
     if (claimError) throw new Error('Membership setup is unavailable. Apply the email roster migration, then retry.');
@@ -118,7 +120,7 @@ try {
   if (config.mode === 'demo') {
     await import('./app.js');
   } else {
-    client = createClient(config.url, config.publishableKey);
+    client = createClient(config.url, config.publishableKey, { auth: { detectSessionInUrl: true, flowType: 'implicit' } });
     client.auth.onAuthStateChange(event => {
       // Defer async Supabase calls outside the auth event callback.
       if (['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) setTimeout(updateIdentity, 0);
