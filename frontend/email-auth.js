@@ -1,7 +1,7 @@
 export function normalizeGtEmail(value) {
   const email = String(value).trim().toLowerCase();
   // Temporary exact-address exception for the member test account.
-  if (email !== 'vaishnacidc8@gmail.com' && !/^[^\s@]+@gatech\.edu$/.test(email)) throw new Error('Enter your @gatech.edu email address.');
+  if (email !== 'vaishnavidc8@gmail.com' && !/^[^\s@]+@gatech\.edu$/.test(email)) throw new Error('Enter your @gatech.edu email address.');
   return email;
 }
 export async function sendEmailCode(client, value) {

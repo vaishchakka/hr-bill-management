@@ -17,9 +17,9 @@ test('email delivery errors surface to the user', async()=>{
 });
 
 test('only the exact temporary Gmail address is allowed', async () => {
- assert.equal(normalizeGtEmail(' Vaishnacidc8@GMAIL.com '), 'vaishnacidc8@gmail.com');
- for (const value of ['other@gmail.com','vaishnacidc8+test@gmail.com','vaishnacidc8@gmail.com.evil']) assert.throws(() => normalizeGtEmail(value));
- const client = { auth: { signInWithOtp: async ({email}) => { assert.equal(email,'vaishnacidc8@gmail.com'); return {error:null}; }, verifyOtp: async ({email,type}) => { assert.equal(email,'vaishnacidc8@gmail.com'); assert.equal(type,'email'); return {error:null}; } } };
- await sendEmailCode(client,'vaishnacidc8@gmail.com');
- await verifyEmailCode(client,'vaishnacidc8@gmail.com','123456');
+ assert.equal(normalizeGtEmail(' Vaishnavidc8@GMAIL.com '), 'vaishnavidc8@gmail.com');
+ for (const value of ['vaishnacidc8@gmail.com','other@gmail.com','vaishnavidc8+test@gmail.com','vaishnavidc8@gmail.com.evil']) assert.throws(() => normalizeGtEmail(value));
+ const client = { auth: { signInWithOtp: async ({email}) => { assert.equal(email,'vaishnavidc8@gmail.com'); return {error:null}; }, verifyOtp: async ({email,type}) => { assert.equal(email,'vaishnavidc8@gmail.com'); assert.equal(type,'email'); return {error:null}; } } };
+ await sendEmailCode(client,'vaishnavidc8@gmail.com');
+ await verifyEmailCode(client,'vaishnavidc8@gmail.com','123456');
 });
