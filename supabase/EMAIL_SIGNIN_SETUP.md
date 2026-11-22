@@ -29,3 +29,11 @@ Before launch, remove the frontend exception and remove this test account's rost
 ## Link flow
 
 The official Supabase client processes the returned Auth session in the URL. The app then verifies identity with Auth and claims membership from the roster. Signup and subsequent sign-in share the same email form. Link expiry/rate-limit errors should prompt a fresh request. Use the newest email, and open it in the browser profile intended for that account; do not open a member link in the admin profile unless you intend to switch that profile's account. Never share or commit the link URL. Link delivery and clicking through to the correct member role still require manual testing.
+
+## Current flow: password signup and sign-in
+
+This section supersedes the earlier passwordless email-link instructions. New accounts use Create account with email/password confirmation, then confirm their email using the default Supabase confirmation email. Subsequent sign-ins use email/password without sending another email. Keep Confirm email enabled in the Email provider settings. Existing passwordless accounts use Set / reset password to receive a recovery link and privately choose a password. We do not set passwords through SQL or source code.
+
+Apply migration 012 after 009–011 to explicitly approve the verified Auth account vchakka3@gatech.edu as admin. The claim RPC derives that email from auth.users, not form input or metadata. Other new accounts still require roster approval and receive member roles only. Existing manually assigned memberships are preserved. No user password is stored in application tables or local storage by app code.
+
+Confirmation and reset emails still count against Supabase sending limits. Test new signup, mismatched passwords, confirmation, later password sign-in, recovery for the Gmail test account, and rejected unapproved membership. The local build/unit tests do not establish successful email delivery or applied SQL permissions.

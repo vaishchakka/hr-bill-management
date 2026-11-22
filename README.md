@@ -112,3 +112,7 @@ The default sign-in page now supports creating/signing into an Auth account with
 ### Email-link flow supersedes code entry
 
 The current sign-in screen sends confirmation/sign-in links and has no numeric-code field. Default Supabase email templates are used. Site URL and allowed redirect were configured as http://localhost:4317/ in the project dashboard. Keep migrations 009–011 for roster membership; no database migration is needed for switching email presentation. See supabase/EMAIL_SIGNIN_SETUP.md for current setup; earlier code-entry notes are historical.
+
+### Current authentication: passwords
+
+The app now defaults to password sign-in with a separate Create account form. Signup requires email confirmation. Existing email-link accounts can use Set / reset password. Earlier code/link-only UI descriptions are historical. Apply migration 012 for verified-email admin approval of vchakka3@gatech.edu; roster membership remains required for other new users. See the current-flow section in supabase/EMAIL_SIGNIN_SETUP.md. Passwords are entered privately by users and handled by Supabase Auth.

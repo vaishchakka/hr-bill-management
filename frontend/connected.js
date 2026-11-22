@@ -1,4 +1,4 @@
-import { sendEmailLink } from './email-auth.js';
+import { signUpWithPassword, signInWithPassword, requestPasswordReset } from './email-auth.js';
 import { mountSessionUI } from './session-ui.js';
 import { createClient } from '@supabase/supabase-js';
 
@@ -6,53 +6,59 @@ const main = document.querySelector('main');
 const crumb = document.querySelector('#crumb');
 const mode = document.querySelector('.mode');
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-let client, generation = 0, disposeSession = () => {};
+let client, generation = 0, disposeSession = () => {}, recovering = false;
 const showError = message => {
   const error = document.querySelector('#auth-error') || document.querySelector('#session-message');
   if (error) error.textContent = message;
 };
 
-function login(message = '') {
-  disposeSession();
-  disposeSession = () => {};
-  crumb.textContent = 'Sign in / Join';
-  mode.innerHTML = '';
-  main.innerHTML = `<section class="auth-panel"><h1>Welcome</h1><p>Use your GT email to sign in or create an account. HR membership is required for access.</p><form id="email-form"><label>GT email<input type="email" name="email" autocomplete="email" placeholder="you@gatech.edu" required></label><p id="auth-error" role="alert">${escape(message)}</p><button class="primary">Email me a sign-in link</button></form><details class="password-option"><summary>Use an existing password instead</summary><form id="password-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="secondary">Sign in</button></form></details></section>`;
-  document.querySelector('#email-form').onsubmit = async event => {
-    event.preventDefault();
-    const form = event.currentTarget, button = form.querySelector('button');
-    button.disabled = true; showError('');
-    try { const email = await sendEmailLink(client, new FormData(form).get('email'), location.origin); linkSent(email); }
-    catch (error) { showError(error.message); }
-    finally { button.disabled = false; }
-  };
-  document.querySelector('#password-form').onsubmit = async event => {
-    event.preventDefault();
-    const form = event.currentTarget, button = form.querySelector('button'), values = new FormData(form);
+function login(message = '', signup = false) {
+  disposeSession(); disposeSession = () => {};
+  crumb.textContent = signup ? 'Create account' : 'Sign in'; mode.innerHTML = '';
+  main.innerHTML = `<section class="auth-panel"><h1>${signup ? 'Create account' : 'Sign in'}</h1><p>${signup ? 'Verify your email once, then use your password to sign in. UHR roster approval is required.' : 'Use your email and app password.'}</p><form id="account-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}" ${signup ? 'minlength="8"' : ''} required></label>${signup ? '<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>' : ''}<p id="auth-error" role="alert">${escape(message)}</p><button class="primary">${signup ? 'Create account' : 'Sign in'}</button></form><p><button id="switch-auth" class="secondary">${signup ? 'Already registered? Sign in' : 'Create an account'}</button></p>${signup ? '' : '<button id="reset-password" class="secondary">Set / reset password</button>'}</section>`;
+  document.querySelector('#switch-auth').onclick = () => login('', !signup);
+  document.querySelector('#account-form').onsubmit = async event => {
+    event.preventDefault(); const form = event.currentTarget, button = form.querySelector('button'), values = new FormData(form);
     button.disabled = true; showError('');
     try {
-      const { error } = await client.auth.signInWithPassword({ email: values.get('email'), password: values.get('password') });
-      if (error) throw error;
-      form.reset(); await updateIdentity();
+      if (signup) {
+        if (values.get('password') !== values.get('confirm')) throw new Error('Passwords do not match.');
+        await signUpWithPassword(client, values.get('email'), values.get('password'), location.origin);
+        form.reset();
+        login('Check your email for the confirmation link, then sign in with your password. If you already have an account, use Set / reset password.');
+      } else {
+        await signInWithPassword(client, values.get('email'), values.get('password'));
+        form.reset(); await updateIdentity();
+      }
     } catch (error) { showError(error.message); }
     finally { button.disabled = false; }
   };
-}
-function linkSent(email) {
-  main.innerHTML = `<section class="auth-panel"><h1>Check your email</h1><p>Click the confirmation or sign-in link sent to ${escape(email)}. No code or password is needed.</p><p>Open the link in the browser profile where you want to use your member account.</p><p id="auth-error" role="alert"></p><p id="resend-status" role="status"></p><button id="resend-link" class="secondary" disabled>Resend link</button> <button id="change-email" class="secondary">Change email</button></section>`;
-  const resend = document.querySelector('#resend-link');
-  const cooldown = () => { resend.disabled = true; setTimeout(() => { if (resend.isConnected) resend.disabled = false; }, 60000); };
-  cooldown();
-  resend.onclick = async () => {
-    resend.disabled = true; showError('');
+  const reset = document.querySelector('#reset-password');
+  if (reset) reset.onclick = async () => {
+    reset.disabled = true; showError('');
     try {
-      await sendEmailLink(client, email, location.origin);
-      const status = document.querySelector('#resend-status');
-      if (status) status.textContent = 'New link requested. Use the newest email.';
-      cooldown();
-    } catch (error) { showError(error.message); if (resend.isConnected) resend.disabled = false; }
+      const email = new FormData(document.querySelector('#account-form')).get('email');
+      await requestPasswordReset(client, email, location.origin);
+      showError('If the account exists, check its inbox for a password setup/reset link.');
+    } catch (error) { showError(error.message); }
+    finally { setTimeout(() => { if (reset.isConnected) reset.disabled = false; }, 60000); }
   };
-  document.querySelector('#change-email').onclick = () => login();
+}
+function passwordRecovery() {
+  ++generation; disposeSession(); disposeSession = () => {};
+  crumb.textContent = 'Set password'; mode.innerHTML = '';
+  main.innerHTML = '<section class="auth-panel"><h1>Set your password</h1><form id="recovery-form"><label>New password<input type="password" name="password" autocomplete="new-password" minlength="8" required></label><label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="8" required></label><p id="auth-error" role="alert"></p><button class="primary">Save password</button></form></section>';
+  document.querySelector('#recovery-form').onsubmit = async event => {
+    event.preventDefault(); const form = event.currentTarget, button = form.querySelector('button'), values = new FormData(form);
+    button.disabled = true;
+    try {
+      if (values.get('password') !== values.get('confirm')) throw new Error('Passwords do not match.');
+      const { error } = await client.auth.updateUser({ password: values.get('password') });
+      if (error) throw error;
+      form.reset(); recovering = false; await updateIdentity();
+    } catch (error) { showError(error.message); }
+    finally { button.disabled = false; }
+  };
 }
 
 async function updateIdentity() {
@@ -121,11 +127,13 @@ try {
     await import('./app.js');
   } else {
     client = createClient(config.url, config.publishableKey, { auth: { detectSessionInUrl: true, flowType: 'implicit' } });
+    recovering = location.hash.includes('type=recovery');
     client.auth.onAuthStateChange(event => {
+      if (event === 'PASSWORD_RECOVERY') { recovering = true; setTimeout(passwordRecovery, 0); return; }
       // Defer async Supabase calls outside the auth event callback.
-      if (['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) setTimeout(updateIdentity, 0);
+      if (!recovering && ['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) setTimeout(updateIdentity, 0);
     });
-    await updateIdentity();
+    if (recovering) passwordRecovery(); else await updateIdentity();
   }
 } catch (error) {
   main.innerHTML = `<section class="auth-panel"><h1>Setup required</h1><p role="alert">${escape(error.message)}</p></section>`;
