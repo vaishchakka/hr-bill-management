@@ -6,9 +6,16 @@ export function createSessionApi(client) {
   }
   return {
     read: () => rpc('get_house_state'),
+    importSharePoint: (sessionId, bills) => rpc('import_agenda_sharepoint_bills', { p_target: sessionId, p_bills: bills }),
     start: () => rpc('start_house_session'),
     end: sessionId => rpc('end_house_session', { p_session_id: sessionId }),
     present: (sessionId, billId) => rpc('present_house_bill', { p_session_id: sessionId, p_bill_id: billId }),
+    manageVoting: (sessionId, billId, action) => rpc('manage_house_voting', {
+      p_session_id: sessionId, p_bill_id: billId, p_action: action,
+    }),
+    vote: (sessionId, billId, choice) => rpc('cast_house_vote', {
+      p_session_id: sessionId, p_bill_id: billId, p_choice: choice,
+    }),
     hide: sessionId => rpc('hide_house_bill', { p_session_id: sessionId }),
   };
 }

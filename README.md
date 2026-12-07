@@ -96,3 +96,44 @@ The rollback-based SQL checks cover authorization, invalid/ended sessions, repea
 After applying migrations 001–007, approved accounts load `get_house_state()` on sign-in. Admins can start/end sessions and open a bill to present/hide it. Members see no session, waiting, or the presented document with no navigation. Commands use the signed-in Supabase client; role checks remain in SQL. The browser refreshes the snapshot after each command and every 3 seconds while the tab is visible (except while an admin bill dialog is open). This is polling, not Realtime subscriptions yet. Access/read errors clear stale session content and offer Retry.
 
 The admin bill list reads real database records. No sample documents are inserted automatically; an empty database shows No bills yet. Imports remain disabled and voting UI is not connected. A blank bill body displays structural placeholder lines. No new SQL is needed for these UI changes beyond the previously applied migrations. Run `npm run build` after editing frontend sources, or restart `npm run dev`; backend watch mode alone does not rebuild frontend sources.
+
+### Realtime session updates
+
+Apply `supabase/migrations/202611180008_session_realtime.sql` after 001–007. It adds a private `house:session` Broadcast receive policy for approved members and a session-table trigger that sends only `{}` with the `state_changed` event. No individual votes, user IDs, or bill content are broadcast. Clients cannot publish using this new policy (no INSERT policy is added). Keep this channel private; do not add broad receive/send policies. Existing broader project policies, if any, must be reviewed separately.
+
+The browser authenticates its Realtime connection, subscribes, and refetches the authorized snapshot after events and successful joins/rejoins. It also refetches on tab focus and every 15 seconds as fallback. A session command still refreshes immediately. Dialog state refreshes alongside session changes; controls are disabled according to the latest snapshot. Auth changes dispose the subscription. Membership revocation may not disconnect an already-joined channel until token refresh, but broadcasts contain no data and every snapshot RPC checks current membership.
+
+`npm test` includes subscription/reconnect/fallback/cleanup client tests; these are not live Supabase delivery tests. After applying the migration, test in two separate signed-in browser profiles: admin starts/ends and presents/hides, member follows without manual refresh. Check the footer says Live updates connected. Verify an unapproved account cannot join. The migration has not been applied automatically and live delivery is not yet verified. No voting updates are broadcast until ballot/vote integration is added.
+
+### Member email-code sign-in
+
+The default sign-in page now supports creating/signing into an Auth account with a GT email code. Approved roster matches are linked to a member role only after verified email ownership; unapproved users see Access pending. Existing passwords remain available for established admin accounts. Apply migration 009 and follow `supabase/EMAIL_SIGNIN_SETUP.md` for email templates, SMTP delivery, roster entries, and manual tests. No real membership roster is included in source. This feature does not configure SMTP or change the Supabase dashboard automatically.
+
+### Email-link flow supersedes code entry
+
+The current sign-in screen sends confirmation/sign-in links and has no numeric-code field. Default Supabase email templates are used. Site URL and allowed redirect were configured as http://localhost:4317/ in the project dashboard. Keep migrations 009–011 for roster membership; no database migration is needed for switching email presentation. See supabase/EMAIL_SIGNIN_SETUP.md for current setup; earlier code-entry notes are historical.
+
+### Current authentication: passwords
+
+The app now defaults to password sign-in with a separate Create account form. Signup requires email confirmation. Existing email-link accounts can use Set / reset password. Earlier code/link-only UI descriptions are historical. Apply migration 012 for verified-email admin approval of vchakka3@gatech.edu; roster membership remains required for other new users. See the current-flow section in supabase/EMAIL_SIGNIN_SETUP.md. Passwords are entered privately by users and handled by Supabase Auth.
+
+## Member profiles
+
+Apply `202612020018_member_profiles.sql` after the signup profiles migration in the Supabase project. Approved members can open **Profile** in the workspace header to update their name, phone, office hours, committee involvement, and picture.
+
+Attendance totals count explicit `attended` and `missed` entries in `house_private.meeting_attendance` for ended House sessions. Attendance can be loaded by a database operator using each member's `house_members.user_id` and the corresponding `house_sessions.id`. The member UI reads the signed-in member's totals. The separate attendance demo does not populate this table.
+
+### Attendance check-in
+
+Apply `supabase/migrations/202612020019_attendance.sql` after all earlier migrations, including 018. Run the entire `supabase/tests/attendance.sql` in the SQL Editor separately; it rolls back its fixtures. The SQL test is not part of `npm test` and must be run against a Supabase database. If it fails, run `ROLLBACK;` before retrying.
+
+An admin starts a house session, opens Attendance, and selects Start attendance to display a six-digit code that rotates every 15 seconds. Approved members open their Attendance tab and enter the displayed code; their authenticated account is recorded once per attendance window. Admins can close the window and review up to 50 recent attendance windows and their check-ins. Check-ins also update the profile attendance count after the house session ends. A house session ending makes its code invalid; starting a later attendance window closes any leftover window. Members cannot read the displayed code or other members' records from the attendance RPC. There is no grace period, QR code, automatic missed status, or manual correction in this version. The rotating code discourages casual sharing but cannot prove physical presence.
+
+Admins use **Attendance → Check-in** to open or close attendance and record their own check-in. Apply migration `202612060031_attendance_report.sql` to enable **Attendance → Management**. The report shows active members and admins, completed meeting records, and an Excel-compatible XML download with the same row colors as the page. Yellow indicates 2–4 missed meetings and red indicates 5 or more. Multiple check-in windows count as one meeting. A missing check-in counts as a miss when the meeting opened attendance and the person had already joined by the first attendance window. Existing explicit attendance records are included.
+
+The migration and SQL tests must be applied and verified in the actual project before this feature works. Test with separate admin and member browser sessions, including an expired code and opening and closing a meeting.
+### Connected voting
+
+Apply `supabase/migrations/202612020020_voting.sql` and `supabase/migrations/202612060024_allow_abstain.sql` in migration order. In House session, select an agenda bill and use **Present bill**, **Open voting**, **Close voting**, and **Publish results**. Members see Yea, Nay, and Abstain on the bill and can vote once voting opens. Changing a choice replaces the prior vote.
+
+The turnout updates during voting. Quorum uses two-thirds of active UHR member and admin accounts, rounded up and recorded when voting opens. Verified Slack email matches activate membership on sign-in. Admins can approve other verified Georgia Tech accounts under Membership approvals in the profile dropdown. Apply migration 202612060029 to enable account approvals and the new quorum count. Apply migration 202612060030 to link new approvals or existing voting members to a Slack roster entry, including when the account and Slack emails differ. Removing a linked member from the synced Slack channel deactivates their voting membership. Closing below quorum asks the chair to confirm, and publishing shows the aggregate tally alongside quorum progress.
