@@ -116,3 +116,24 @@ The current sign-in screen sends confirmation/sign-in links and has no numeric-c
 ### Current authentication: passwords
 
 The app now defaults to password sign-in with a separate Create account form. Signup requires email confirmation. Existing email-link accounts can use Set / reset password. Earlier code/link-only UI descriptions are historical. Apply migration 012 for verified-email admin approval of vchakka3@gatech.edu; roster membership remains required for other new users. See the current-flow section in supabase/EMAIL_SIGNIN_SETUP.md. Passwords are entered privately by users and handled by Supabase Auth.
+
+## Member profiles
+
+Apply `202612020018_member_profiles.sql` after the signup profiles migration in the Supabase project. Approved members can open **Profile** in the workspace header to update their name, phone, office hours, committee involvement, and picture.
+
+Attendance totals count explicit `attended` and `missed` entries in `house_private.meeting_attendance` for ended House sessions. Attendance can be loaded by a database operator using each member's `house_members.user_id` and the corresponding `house_sessions.id`. The member UI reads the signed-in member's totals. The separate attendance demo does not populate this table.
+
+### Attendance check-in
+
+Apply `supabase/migrations/202612020019_attendance.sql` after all earlier migrations, including 018. Run the entire `supabase/tests/attendance.sql` in the SQL Editor separately; it rolls back its fixtures. The SQL test is not part of `npm test` and must be run against a Supabase database. If it fails, run `ROLLBACK;` before retrying.
+
+An admin starts a house session, opens Attendance, and selects Start attendance to display a six-digit code that rotates every 15 seconds. Approved members open their Attendance tab and enter the displayed code; their authenticated account is recorded once per attendance window. Admins can close the window and review up to 50 recent attendance windows and their check-ins. Check-ins also update the profile attendance count after the house session ends. A house session ending makes its code invalid; starting a later attendance window closes any leftover window. Members cannot read the displayed code or other members' records from the attendance RPC. There is no grace period, QR code, automatic missed status, or manual correction in this version. The rotating code discourages casual sharing but cannot prove physical presence.
+
+Admins use **Attendance → Check-in** to open or close attendance and record their own check-in. Apply migration `202612060031_attendance_report.sql` to enable **Attendance → Management**. The report shows active members and admins, completed meeting records, and an Excel-compatible XML download with the same row colors as the page. Yellow indicates 2–4 missed meetings and red indicates 5 or more. Multiple check-in windows count as one meeting. A missing check-in counts as a miss when the meeting opened attendance and the person had already joined by the first attendance window. Existing explicit attendance records are included.
+
+The migration and SQL tests must be applied and verified in the actual project before this feature works. Test with separate admin and member browser sessions, including an expired code and opening and closing a meeting.
+### Connected voting
+
+Apply `supabase/migrations/202612020020_voting.sql` and `supabase/migrations/202612060024_allow_abstain.sql` in migration order. In House session, select an agenda bill and use **Present bill**, **Open voting**, **Close voting**, and **Publish results**. Members see Yea, Nay, and Abstain on the bill and can vote once voting opens. Changing a choice replaces the prior vote.
+
+The turnout updates during voting. Quorum uses two-thirds of active UHR member and admin accounts, rounded up and recorded when voting opens. Verified Slack email matches activate membership on sign-in. Admins can approve other verified Georgia Tech accounts under Membership approvals in the profile dropdown. Apply migration 202612060029 to enable account approvals and the new quorum count. Apply migration 202612060030 to link new approvals or existing voting members to a Slack roster entry, including when the account and Slack emails differ. Removing a linked member from the synced Slack channel deactivates their voting membership. Closing below quorum asks the chair to confirm, and publishing shows the aggregate tally alongside quorum progress.

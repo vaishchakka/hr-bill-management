@@ -37,3 +37,7 @@ This section supersedes the earlier passwordless email-link instructions. New ac
 Apply migration 012 after 009–011 to explicitly approve the verified Auth account vchakka3@gatech.edu as admin. The claim RPC derives that email from auth.users, not form input or metadata. Other new accounts still require roster approval and receive member roles only. Existing manually assigned memberships are preserved. No user password is stored in application tables or local storage by app code.
 
 Confirmation and reset emails still count against Supabase sending limits. Test new signup, mismatched passwords, confirmation, later password sign-in, recovery for the Gmail test account, and rejected unapproved membership. The local build/unit tests do not establish successful email delivery or applied SQL permissions.
+
+## Signup profile
+
+Apply `202612020016_signup_profiles.sql` before deploying the signup form. The Auth insert trigger saves signup details in `house_private.signup_profiles` and removes the submitted profile from Auth metadata. Run a new signup with a GT username address, verify its private profile row, and confirm that the confirmation link and roster check still work.

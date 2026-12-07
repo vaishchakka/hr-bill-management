@@ -8,9 +8,17 @@ test('only GT emails and the exact test address are accepted',()=>{
 });
 test('signup sends password with confirmation return URL and no role metadata',async()=>{
  let actual; const client={auth:{signUp:async x=>{actual=x;return {error:null};}}};
- await signUpWithPassword(client,'person@gatech.edu','example-password','http://localhost:4317/?secret=x');
- assert.deepEqual(actual,{email:'person@gatech.edu',password:'example-password',options:{emailRedirectTo:'http://localhost:4317/'}});
- await assert.rejects(signUpWithPassword(client,'person@gatech.edu','short','http://localhost:4317'),/8 characters/);
+ const profile = { full_name: 'George Burdell', phone: '4045551234', office_hours: 'Monday 2–3', committees: 'None', photo: 'data:image/jpeg;base64,AAAA' };
+ await signUpWithPassword(client,'GBURDELL3@gatech.edu','example-password','http://localhost:4317/?secret=x',profile);
+ assert.deepEqual(actual,{
+   email:'gburdell3@gatech.edu',
+   password:'example-password',
+   options:{emailRedirectTo:'http://localhost:4317/',data:{house_signup_profile:profile}}
+ });
+ for (const email of ['george.burdell@gatech.edu', 'vaishnavidc8@gmail.com']) {
+   await assert.rejects(signUpWithPassword(client,email,'example-password','http://localhost:4317',profile),/GT username email/);
+ }
+ await assert.rejects(signUpWithPassword(client,'gburdell3@gatech.edu','short','http://localhost:4317',profile),/8 characters/);
 });
 test('repeat sign-in uses password without email sending',async()=>{
  let actual;await signInWithPassword({auth:{signInWithPassword:async x=>{actual=x;return {error:null};}}},'person@gatech.edu','password');
